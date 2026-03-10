@@ -35,3 +35,8 @@
 - ✓ **Testabilidad** — Lógica de dominio desacoplada  
 - ✓ **Mantenibilidad** — Código organizado y predecible  
 - ✓ **Clean Architecture + DDD** — Sigue principios modernos de arquitectura
+
+***
+<img width="1100" height="1024" alt="Diagrama de secuencia" src="https://github.com/user-attachments/assets/843be94e-f7d6-4f28-a08b-421813459284" />
+
+***
