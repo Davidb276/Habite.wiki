@@ -1,21 +1,35 @@
-**Módulo Estrangulado: Procesamiento de Pagos y Checkout**
+## Módulo Estrangulado: Pagos, Facturación y Notificaciones
 
-**Matriz de Decisión**
+## Matriz de Decisión
 
-| Módulo | Carga CPU | Frecuencia de Cambio | Acoplamiento | Decisión |
+| Módulo | Carga CPU/IO | Frecuencia de Cambio | Acoplamiento al Monolito | Decisión |
 |---|---|---|---|---|
 | Autenticación | Baja | Media | Alta | Mantener en Django |
-| Catálogo / Productos | Baja | Baja | Alta | Mantener en Django |
+| Catálogo / Productos | Baja | Media | Alta | Mantener en Django |
 | Carrito | Media | Media | Alta | Mantener en Django |
-| Inventario | Media | Media | Muy Alta | Mantener en Django |
-| Procesamiento de Pagos / Checkout | Alta | Alta | Media | Estrangular con Flask |
+| Inventario | Media | Media | Muy alta | Mantener en Django |
+| Checkout (orquestación del pedido) | Media | Media | Alta | Mantener en Django |
+| Pagos / Facturación PDF / Notificaciones | Alta | Alta | Media | Estrangular con Flask |
 
-**Justificación**
+## Justificación
 
-El mejor candidato para aplicar Strangler Pattern en este proyecto es el procesamiento de pagos y el flujo de checkout. En la implementación actual, este módulo concentra varias responsabilidades críticas: valida el pedido, procesa el cobro mediante una pasarela externa, crea el registro de pago y actualiza el estado del pedido. Ese flujo está centralizado en Django y puede bloquear la respuesta del sistema si la pasarela tarda, falla o presenta latencia.
+El candidato con mejor relación impacto-beneficio para Strangler Pattern fue el dominio de pagos, facturación y notificaciones. En el flujo original, el monolito concentraba operaciones sensibles a latencia externa (pasarela y mensajería) y tareas costosas (generación de factura PDF), lo que incrementaba el tiempo de respuesta y el riesgo de degradar funcionalidades no relacionadas.
 
-Separarlo como microservicio en Flask tiene varias ventajas. Primero, aísla el consumo de recursos y reduce el riesgo de que un problema en pagos afecte al resto del monolito. Segundo, permite escalar ese componente de forma independiente, lo cual es útil porque los pagos suelen tener picos de uso y dependencias externas. Tercero, desacopla la integración con pasarelas como Stripe, MercadoPago o PayPal, haciendo más fácil evolucionar esa parte sin tocar catálogo, carrito o inventario.
+Al migrar estas responsabilidades a un microservicio en Flask se obtienen beneficios claros:
 
-En resumen, pagos y checkout son la funcionalidad con mayor impacto operativo y mayor justificación técnica para ser migrada a un microservicio, mientras que el resto del sistema puede permanecer en Django sin necesidad de fragmentarlo innecesariamente.
+- Aislamiento de fallas: errores o lentitud en pagos/facturas no comprometen directamente el resto del sistema.
+- Escalabilidad independiente: este componente puede escalar según demanda sin sobredimensionar catálogo, autenticación o carrito.
+- Evolución más rápida: integraciones con proveedores externos se actualizan sin afectar módulos estables del monolito.
+- Mejor operación: se facilita observabilidad, troubleshooting y tuning específico del módulo estrangulado.
 
-Si quieres, también te lo adapto a un estilo más académico o más breve para pegarlo directo en la Wiki.
+La decisión actual mantiene checkout como orquestación del pedido en Django y delega en Flask las capacidades especializadas de pago/facturación/notificación. Esto reduce complejidad de migración, preserva coherencia de negocio en el monolito y permite una transición progresiva, controlada y reversible.
+
+## Alcance actual del estrangulamiento
+
+El enrutamiento por borde dirige estas rutas al microservicio:
+
+- POST /api/v2/facturas/generar
+- POST /api/v2/pagos/procesar
+- POST /api/v2/notificaciones/whatsapp
+
+Con este enfoque, la arquitectura evita fragmentación prematura y aplica microservicios solo donde existe justificación técnica real.
