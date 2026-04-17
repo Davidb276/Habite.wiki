@@ -1,51 +1,66 @@
 # Justificación de la Estructura de Carpetas
 
 ## Nivel Superior
-- **`habite_project/`** — Configuración central de Django (settings, URLs, WSGI). Separa la configuración del proyecto de la lógica de negocio.
-- **`tienda/`** — Aplicación Django que encapsula toda la lógica relacionada con la tienda, siguiendo el patrón modular de Django.
+- **habite_project/** contiene la configuración central de Django (settings, URLs, WSGI/ASGI). Separa la configuración global de la lógica de negocio.
+- **tienda/** agrupa el núcleo funcional del e-commerce dentro del monolito Django (catálogo, carrito, pedidos, usuarios, vistas y APIs internas).
+- **flask_payment_service/** implementa el microservicio estrangulado para pagos, facturación y notificaciones.
+- **docker-compose.yml**, **Dockerfile** y **nginx.conf** definen la capa de despliegue, orquestación y enrutamiento entre servicios.
 
-## Dentro de `tienda/` (Arquitectura en Capas)
+---
 
-### Capa de Presentación:
-- **`views.py`** — Vistas tradicionales (HTML)
-- **`api_views.py`** — Vistas para API REST
-- **`templates/`** — Templates HTML (separados de la lógica)
-- **`urls.py`** — Rutas de la aplicación
+## Dentro de tienda/ (Arquitectura en Capas)
 
-### Capa de Lógica de Negocio:
-- **`domain/`** — Lógica de dominio pura (builders, entidades)
-  - Independiente de frameworks
-  - Reutilizable en otros contextos
-- **`services.py`** — Lógica de aplicación (casos de uso)
+### Capa de Presentación
+- **views.py** contiene las vistas HTML tradicionales.
+- **templates/** contiene las plantillas HTML separadas de la lógica de negocio.
+- **urls.py** centraliza el enrutamiento web y API del monolito.
+- **api/api_views.py** define endpoints REST de la aplicación Django.
+- **api/serializers.py** transforma entidades a objetos de transferencia para API.
 
-### Capa de Datos:
-- **`models.py`** — Modelos Django (entidades persistentes)
-- **`infra/`** — Infraestructura (factories, repositorios)
-- **`migrations/`** — Control de versión de base de datos
+### Capa de Lógica de Negocio
+- **services.py** centraliza casos de uso y reglas de aplicación.
+- **domain/** contiene lógica de dominio reutilizable y desacoplada del framework (builders, estrategias, interfaces y excepciones).
 
-### Otros:
-- **`serializers.py`** — Conversión de datos (DTO pattern)
-- **`admin.py`** — Panel administrativo Django
-- **`tests.py`** — Tests unitarios
-- **`management/commands/`** — Comandos personalizados Django
+### Capa de Datos e Infraestructura
+- **models.py** modela entidades persistentes con ORM.
+- **infra/factories.py** gestiona la construcción/selección de componentes de infraestructura.
+- **migrations/** versiona la evolución del esquema de base de datos.
+- **db.sqlite3** soporta el entorno local de desarrollo.
+
+### Soporte Operativo
+- **admin.py** habilita la gestión administrativa.
+- **tests.py** concentra pruebas automatizadas.
+- **management/commands/** permite tareas operativas reproducibles (seed de datos, inventario, categorías, usuarios).
+
+---
+
+## Capa de Integración y Strangler Pattern
+- **nginx.conf** funciona como router de borde: enruta tráfico web al monolito Django y enruta rutas de pagos/facturas/notificaciones al microservicio Flask.
+- **app.py** desacopla la generación de facturas PDF y el procesamiento de pagos, reduciendo presión sobre Django.
+- **docker-compose.yml** orquesta Django, Flask y Nginx como servicios independientes, facilitando operación y escalado.
+
+---
 
 ## Ventajas de esta organización
-- ✓ **Separación de responsabilidades** — Cada carpeta tiene un propósito claro  
-- ✓ **Escalabilidad** — Fácil agregar nuevas características  
-- ✓ **Testabilidad** — Lógica de dominio desacoplada  
-- ✓ **Mantenibilidad** — Código organizado y predecible  
-- ✓ **Clean Architecture + DDD** — Sigue principios modernos de arquitectura
+- **Separación de responsabilidades**: límites claros entre presentación, dominio, datos, integración y operación.
+- **Escalabilidad progresiva**: migración por módulos con Strangler Pattern sin reescritura total.
+- **Mantenibilidad**: estructura predecible y fácil de extender.
+- **Testabilidad**: dominio y casos de uso más desacoplados.
+- **Operación consistente**: despliegue reproducible con Docker Compose.
+- **Evolución futura**: base preparada para escalar a arquitectura distribuida.
 
-***
+---
+
+## Preparación para API Gateway
+
+El sistema está preparado para integrarse con un API Gateway gracias a su enfoque híbrido: monolito modular más microservicio estrangulado. Actualmente, Nginx ya actúa como punto de entrada único y enruta solicitudes por ruta hacia Django o Flask, lo que facilita migrar a un API Gateway dedicado sin rediseñar el dominio.
+
+Las APIs siguen convenciones REST (métodos HTTP, JSON y códigos de estado), por lo que se pueden incorporar fácilmente políticas de autenticación centralizada, rate limiting, observabilidad, versionado y seguridad. Además, la separación entre capa web, lógica de negocio, dominio, infraestructura y datos permite escalar horizontalmente los componentes según carga.
+
+La lógica crítica permanece encapsulada en servicios y componentes reutilizables, mientras que la infraestructura en contenedores permite despliegues consistentes. Esta estructura reduce acoplamiento, mejora resiliencia y habilita balanceo de carga y distribución de tráfico en escenarios de crecimiento.
+
+---
+
+## Diagrama de Secuencia
+
 <img width="1100" height="1024" alt="Diagrama de secuencia" src="https://github.com/user-attachments/assets/843be94e-f7d6-4f28-a08b-421813459284" />
-
-***
-El sistema está preparado para integrarse con un **API Gateway** gracias a su arquitectura basada en **APIs REST y separación de capas**, lo que facilita la escalabilidad y la distribución de la carga. Las funcionalidades principales del sistema se exponen mediante endpoints bajo la ruta `/api/`, lo que permite que un API Gateway actúe como punto de entrada único para todas las solicitudes externas.
-
-Al utilizar **Django REST Framework**, las APIs siguen estándares REST con métodos HTTP como `GET` y `POST`, respuestas en formato JSON y códigos de estado HTTP, lo que permite que un API Gateway pueda enrutar y gestionar fácilmente las solicitudes hacia el backend.
-
-La arquitectura del proyecto también separa claramente las responsabilidades en diferentes capas, como la capa de API (`api_views.py`), la lógica de negocio (`services.py`), el dominio (`builders.py`), la infraestructura (`factories.py`) y los modelos de datos (`models.py`). Esta separación permite escalar el sistema agregando nuevas instancias del backend sin afectar la lógica interna.
-
-Además, la lógica de negocio está centralizada en servicios reutilizables como `PedidoService`, lo que facilita ejecutar el sistema en múltiples instancias si se implementa un balanceador de carga detrás del API Gateway. También se utilizan transacciones de base de datos (`@transaction.atomic`) para garantizar la consistencia de los datos incluso cuando el sistema se ejecuta en entornos distribuidos.
-
-Gracias a esta estructura, el sistema puede evolucionar fácilmente hacia una arquitectura más escalable donde un **API Gateway** reciba las solicitudes de clientes (web o móviles) y las distribuya entre múltiples instancias del backend, permitiendo balanceo de carga, autenticación centralizada, control de tráfico y monitoreo del sistema.
